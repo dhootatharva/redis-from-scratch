@@ -1,0 +1,15 @@
+# Single-stage build, kept only as the size baseline for the multi-stage Dockerfile.
+# It compiles and runs in the same JDK + Gradle image, so the build tools,
+# Gradle cache and source code all ship in the final image.
+FROM gradle:8.14-jdk17
+WORKDIR /src
+
+COPY settings.gradle gradle.properties ./
+COPY gradle ./gradle
+COPY app ./app
+
+RUN gradle :app:jar --no-daemon
+
+EXPOSE 6379
+
+CMD ["java", "-jar", "app/build/libs/app.jar"]

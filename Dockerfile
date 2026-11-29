@@ -1,16 +1,29 @@
-# Single stage — just copy the pre-built JAR and run it
-# We build the JAR locally with Gradle first (./gradlew build)
-# then package it into a lightweight container
-FROM eclipse-temurin:17-jre
+# Multi-stage build: compile from source in a full JDK + Gradle image,
+# then copy only the finished jar into a small JRE-only runtime image.
+# The build tools, Gradle cache and source code never reach the final image.
+
+# ---- Stage 1: build ----
+FROM gradle:8.14-jdk17 AS build
+WORKDIR /src
+
+COPY settings.gradle gradle.properties ./
+COPY gradle ./gradle
+COPY app ./app
+
+# Build the fat jar (tests run in CI, not in the image build)
+RUN gradle :app:jar --no-daemon
+
+# ---- Stage 2: runtime ----
+FROM eclipse-temurin:17-jre-alpine
 
 # Run as an unprivileged user, not root: if the server is ever
 # compromised, the attacker does not get root inside the container
-RUN useradd --system --no-create-home redis \
+RUN addgroup -S redis \
+    && adduser -S -H -G redis redis \
     && mkdir /data \
     && chown redis:redis /data
 
-# Copy the JAR we already built locally
-COPY app/build/libs/app.jar /app/app.jar
+COPY --from=build /src/app/build/libs/app.jar /app/app.jar
 
 USER redis
 
