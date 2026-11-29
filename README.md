@@ -108,13 +108,21 @@ redis-cli -p 6379 PING                   # -> PONG
 
 No `redis-cli`? Inline commands work, so `telnet localhost 6379` or `nc localhost 6379` and typing `PING` is enough.
 
-With Docker (build the jar first):
+With Docker (no local Java or Gradle needed):
 
 ```bash
-./gradlew build
 docker build -t redis-from-scratch .
 docker run -p 6379:6379 -v redis-data:/data redis-from-scratch
 ```
+
+The `Dockerfile` is a multi-stage build: the first stage compiles the jar with Gradle on a full JDK image, and the second copies only that jar into an Alpine JRE image that runs as a non-root user. The build tools, Gradle cache and source never reach the final image. `Dockerfile.single-stage` builds and runs in one JDK + Gradle image and is kept as the size baseline:
+
+| Image | Size on disk | Compressed |
+|---|---|---|
+| Single-stage (`Dockerfile.single-stage`) | 1.23 GB | 409 MB |
+| Multi-stage (`Dockerfile`) | 265 MB | 71 MB |
+
+That is 78% smaller on disk and 83% smaller compressed (Docker 29.5, linux/amd64).
 
 The container runs as a non-root user and keeps `dump.rdb` in the `/data` volume.
 
@@ -153,7 +161,8 @@ app/src/main/java/redis/
   CorruptSnapshotException.java  a snapshot that cannot be trusted
   Log.java                       info and debug logging
 app/src/test/java/redis/         the tests listed above, plus helpers
-Dockerfile
+Dockerfile                       multi-stage image (Gradle build stage, Alpine JRE runtime)
+Dockerfile.single-stage          one-stage image, kept as the size baseline
 ```
 
 ## Known limitations

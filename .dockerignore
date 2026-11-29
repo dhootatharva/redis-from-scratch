@@ -1,7 +1,11 @@
 .gradle
 .git
 .gitignore
+.github
+.vscode
 *.rdb
 *.rdb.tmp
-app/src
+build
+app/build
 app/bin
+redis
